@@ -275,7 +275,7 @@ type SessionBackup struct {
 var (
 	sessionsMu sync.RWMutex
 	sessions   = make(map[int64]*UserSession)
-	httpClient = &http.Client{Timeout: 45 * time.Second}
+	httpClient = &http.Client{Timeout: 20 * time.Second}
 
 	// Dedicated, short-timeout clients so a slow external service
 	// (translation provider, Redis) can never hang a whole webhook call.
@@ -602,6 +602,10 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "server misconfigured", http.StatusInternalServerError)
 		return
 	}
+	if secret := os.Getenv("TELEGRAM_WEBHOOK_SECRET"); secret != "" && r.Header.Get("X-Telegram-Bot-Api-Secret-Token") != secret {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 
 	var update Update
 	if err := json.NewDecoder(r.Body).Decode(&update); err != nil {
@@ -635,6 +639,9 @@ func handleMessage(m *Message) {
 	s := getSession(userID)
 	defer saveSession(s)
 	text := strings.TrimSpace(m.Text)
+	if s.State == StateAwaitText && (text != "" || hasMedia(m)) {
+		s.State = StateIdle
+	}
 
 	// ===== Channel admin commands (before private-chat logic) =====
 	if m.Chat.Type == "channel" && strings.HasPrefix(text, "/") {
@@ -1869,6 +1876,11 @@ func handleCallback(cq *CallbackQuery) {
 		return
 	}
 	data := cq.Data
+	callbackAnswered := false
+	if data == "pub_final" || data == "menu_refresh" {
+		answerCallback(cq.ID, "⏳ جارٍ التنفيذ…", false)
+		callbackAnswered = true
+	}
 	chatID := cq.From.ID
 
 	if data == "translate" {
@@ -1881,6 +1893,9 @@ func handleCallback(cq *CallbackQuery) {
 	case data == "menu":
 		deleteMessage(chatID, cq.Message.MessageID)
 		showMainMenu(chatID, s)
+	case data == "menu_refresh":
+		deleteMessage(chatID, cq.Message.MessageID)
+		refreshBot(chatID, cq.From.ID)
 	case data == "menu_channels":
 		deleteMessage(chatID, cq.Message.MessageID)
 		showChannelsMenu(chatID, s)
@@ -2123,7 +2138,9 @@ func handleCallback(cq *CallbackQuery) {
 		sendMessage(chatID, "🗑 تم تعطيل قناة الإعلانات.", backKeyboard())
 	}
 
-	answerCallback(cq.ID, "", false)
+	if !callbackAnswered {
+		answerCallback(cq.ID, "", false)
+	}
 }
 
 func refreshOptionsMessage(chatID int64, s *UserSession, msgID int) {
@@ -2401,6 +2418,58 @@ func buildReport(results []PublishResult) string {
 	return b.String()
 }
 
+
+// ===================================================
+// Bot refresh: re-register Telegram webhook and optionally
+// trigger a Vercel Deploy Hook. Configure TELEGRAM_ADMIN_ID,
+// WEBHOOK_URL (or VERCEL_URL), and optionally VERCEL_DEPLOY_HOOK_URL.
+// ===================================================
+
+func refreshBot(chatID, userID int64) {
+	adminID, err := strconv.ParseInt(strings.TrimSpace(os.Getenv("TELEGRAM_ADMIN_ID")), 10, 64)
+	if err != nil || adminID == 0 || userID != adminID {
+		sendMessage(chatID, "⛔ هذا الإجراء متاح لمالك البوت فقط. اضبط TELEGRAM_ADMIN_ID في Vercel.", backKeyboard())
+		return
+	}
+	webhookURL := strings.TrimSpace(os.Getenv("WEBHOOK_URL"))
+	if webhookURL == "" {
+		host := strings.TrimSpace(os.Getenv("VERCEL_URL"))
+		host = strings.TrimPrefix(strings.TrimPrefix(host, "https://"), "http://")
+		if host != "" { webhookURL = "https://" + strings.TrimRight(host, "/") + "/api/webhook" }
+	}
+	if webhookURL == "" || !strings.HasPrefix(webhookURL, "https://") {
+		sendMessage(chatID, "⚠️ لم أجد رابط الويب هوك. أضف WEBHOOK_URL في Vercel، مثال: https://your-project.vercel.app/api/webhook", backKeyboard())
+		return
+	}
+	payload := map[string]interface{}{
+		"url": webhookURL,
+		"allowed_updates": []string{"message", "callback_query", "inline_query"},
+		"drop_pending_updates": false,
+	}
+	if secret := strings.TrimSpace(os.Getenv("TELEGRAM_WEBHOOK_SECRET")); secret != "" { payload["secret_token"] = secret }
+	if _, err := callTelegramAPI("setWebhook", payload); err != nil {
+		log.Printf("refreshBot setWebhook: %v", err)
+		sendMessage(chatID, "❌ فشل تحديث الويب هوك: "+htmlEscape(err.Error()), backKeyboard())
+		return
+	}
+	report := "✅ تم تحديث وربط الويب هوك بنجاح.\n"
+	if hook := strings.TrimSpace(os.Getenv("VERCEL_DEPLOY_HOOK_URL")); hook != "" {
+		req, reqErr := http.NewRequest(http.MethodPost, hook, nil)
+		if reqErr == nil {
+			resp, callErr := (&http.Client{Timeout: 8 * time.Second}).Do(req)
+			if callErr == nil {
+				_ = resp.Body.Close()
+				if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+					report += "🚀 تم إرسال طلب تحديث/نشر نسخة البوت على Vercel."
+				} else { report += fmt.Sprintf("⚠️ تم تحديث الويب هوك، لكن طلب النشر أعاد HTTP %d.", resp.StatusCode) }
+			} else { report += "⚠️ تم تحديث الويب هوك، لكن تعذر طلب إعادة النشر من Vercel." }
+		} else { report += "⚠️ رابط Deploy Hook غير صالح." }
+	} else {
+		report += "ℹ️ الكود يُنشر تلقائياً عند وصول commit جديد إلى GitHub. أضف VERCEL_DEPLOY_HOOK_URL كي يعيد هذا الزر النشر أيضاً."
+	}
+	sendMessage(chatID, report, backKeyboard())
+}
+
 // ===================================================
 // Menus
 // ===================================================
@@ -2426,6 +2495,9 @@ func showMainMenu(chatID int64, s *UserSession) {
 		{
 			btn("📤 تصدير الإعدادات", "menu_export", "primary"),
 			btn("📥 استيراد الإعدادات", "menu_import", "primary"),
+		},
+		{
+			btn("🔄 تحديث البوت / الويب هوك", "menu_refresh", "success"),
 		},
 		{
 			btn("❓ المساعدة", "menu_help", "primary"),
