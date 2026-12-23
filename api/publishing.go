@@ -98,6 +98,7 @@ func loadScheduledPosts(store *RedisStore) ([]ScheduledPost,error) {
 
 func handleCron(w http.ResponseWriter,r *http.Request) {
 	secret:=os.Getenv("CRON_SECRET")
+	if secret=="" { secret=os.Getenv("TELEGRAM_WEBHOOK_SECRET") }
 	if secret=="" || r.Header.Get("Authorization")!="Bearer "+secret { http.Error(w,"unauthorized",http.StatusUnauthorized); return }
 	store:=NewRedisStore(); queue,err:=loadScheduledPosts(store)
 	if err!=nil { http.Error(w,"storage unavailable",http.StatusServiceUnavailable); return }
