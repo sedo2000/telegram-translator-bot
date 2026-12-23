@@ -15,6 +15,8 @@ type TelegramUser struct {
 type Chat struct {
 	ID int64 `json:"id"`
 	Type string `json:"type"`
+	Title string `json:"title"`
+	Username string `json:"username"`
 }
 type TelegramFile struct {
 	FileID string `json:"file_id"`
