@@ -35,8 +35,10 @@ func handlePublishingCommand(store *RedisStore, p *UserProfile, chatID int64, co
 		var member struct { Status string `json:"status"`; CanPostMessages bool `json:"can_post_messages"` }
 		if err := callTelegram("getChatMember", map[string]any{"chat_id":ch.ID,"user_id":me.ID}, &member); err != nil || (member.Status != "administrator" && member.Status != "creator") || (member.Status == "administrator" && !member.CanPostMessages) { _ = sendMessage(chatID, "البوت ليس مشرفاً بصلاحية نشر الرسائل في هذه القناة. امنحه الصلاحية ثم أعد المحاولة.", nil); return true }
 		id := strconv.FormatInt(ch.ID,10)
-		for _, saved := range p.Channels { if saved == id { _ = sendMessage(chatID, "هذه القناة مضافة مسبقاً ✅", nil); return true } }
-		p.Channels = append(p.Channels,id)
+		channelKey := id
+		if ch.Username != "" { channelKey = "@"+ch.Username }
+		for _, saved := range p.Channels { if saved == channelKey { _ = sendMessage(chatID, "هذه القناة مضافة مسبقاً ✅", nil); return true } }
+		p.Channels = append(p.Channels,channelKey)
 		if err := store.SaveProfile(p); err != nil { _ = sendMessage(chatID, "تعذر حفظ القناة. حاول مجدداً.", nil); return true }
 		title := ch.Title; if title == "" { title = channel }
 		_ = sendMessage(chatID, "تم ربط القناة <b>"+html.EscapeString(title)+"</b> بنجاح ✅\nيمكنك الآن استخدام /publish أو /schedule.", nil)
