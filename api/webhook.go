@@ -53,9 +53,8 @@ func processUpdate(u Update) {
 		handleCallback(u.CallbackQuery)
 		return
 	}
-	if u.Message != nil {
-		handleMessage(u.Message)
-	}
+	if u.Message != nil { handleMessage(u.Message) }
+	if u.ChannelPost != nil { recordChannelPost(u.ChannelPost) }
 }
 
 func handleMessage(m *Message) {
@@ -70,6 +69,7 @@ func handleMessage(m *Message) {
 		return
 	}
 	text := strings.TrimSpace(m.Text)
+	if profile.PendingAction != "" && text != "" && !strings.HasPrefix(text, "/") { handlePublishingInput(store, profile, m.Chat.ID, text); return }
 	if strings.HasPrefix(text, "/") {
 		parts := strings.Fields(text)
 		command := strings.ToLower(strings.SplitN(parts[0], "@", 2)[0])
@@ -154,7 +154,7 @@ func showMainMenu(chatID int64) {
 	kb := &InlineKeyboardMarkup{InlineKeyboard: [][]InlineButton{
 		{{Text: "💬 محادثة فورية", CallbackData: "newchat", Style: "primary"}, {Text: "🌐 ترجمة نص", CallbackData: "translate_help", Style: "success"}},
 		{{Text: "🌍 لغة الترجمة", CallbackData: "language", Style: "primary"}, {Text: "📝 سجل الترجمات", CallbackData: "history", Style: "success"}},
-		{{Text: "📣 النشر التلقائي", CallbackData: "publish_help", Style: "success"}},
+		{{Text: "📣 النشر التلقائي", CallbackData: "publish_menu", Style: "success"}},
 		{{Text: "⚙️ الإعدادات", CallbackData: "settings", Style: "primary"}},
 	}}
 	_ = sendMessage(chatID, "<b>مرحباً بك في ViSora AI 🌍</b>\n\nتواصل مع العالم دون حواجز لغوية.\n\nأرسل أي نص لترجمته تلقائياً، أو أنشئ محادثة مع شخص يتحدث لغة أخرى.\n\nالأوامر: /newchat — /lang — /history", kb)
