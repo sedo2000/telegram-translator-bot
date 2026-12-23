@@ -172,6 +172,7 @@ func handleCallback(cq *CallbackQuery) {
 		answerCallback(cq.ID, "التخزين غير متاح حالياً.")
 		return
 	}
+	answerCallback(cq.ID, "")
 	if handlePublishingCallback(store,p,cq) || handlePublishingCancelCallback(store,p,cq) { return }
 	switch {
 	case cq.Data == "newchat":
