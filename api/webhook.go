@@ -639,9 +639,6 @@ func handleMessage(m *Message) {
 	s := getSession(userID)
 	defer saveSession(s)
 	text := strings.TrimSpace(m.Text)
-	if s.State == StateAwaitText && (text != "" || hasMedia(m)) {
-		s.State = StateIdle
-	}
 
 	// ===== Channel admin commands (before private-chat logic) =====
 	if m.Chat.Type == "channel" && strings.HasPrefix(text, "/") {
@@ -716,6 +713,14 @@ func handleMessage(m *Message) {
 	}
 
 	switch s.State {
+	case StateAwaitText:
+		s.State = StateIdle
+		if hasMedia(m) {
+			handleIncomingMedia(userID, s, m)
+		} else if text != "" {
+			handleIncomingText(userID, s, m)
+		}
+		return
 	case StateAwaitChannelID:
 		handleAddChannelInput(userID, s, text)
 		return
@@ -1030,6 +1035,10 @@ func upsertPreview(userID int64, s *UserSession) {
 		s.LastPreviewMsgID = 0
 	}
 	s.LastPreviewMsgID = sendMessage(userID, desc, kb)
+	if s.LastPreviewMsgID == 0 {
+		log.Printf("upsertPreview: failed to send preview for user %d", userID)
+		sendMessage(userID, "⚠️ تعذر إنشاء معاينة المنشور. أعد إرسال المحتوى أو استخدم /cancel ثم /publish.", nil)
+	}
 }
 
 func previewKeyboard(s *UserSession) [][]map[string]interface{} {
