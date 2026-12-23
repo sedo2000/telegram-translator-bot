@@ -112,10 +112,6 @@ func handleMessage(m *Message) {
 				_ = sendMessage(m.Chat.ID, "تم حذف سجل الترجمات.", nil)
 			}
 			return
-		case "/addchannel", "/channels", "/removechannel", "/publish", "/schedule", "/pendingposts", "/cancelpost":
-			args := ""
-			if len(parts) > 1 { args = strings.TrimSpace(strings.TrimPrefix(text, parts[0])) }
-			if handlePublishingCommand(store, profile, m.Chat.ID, command, args) { return }
 		case "/privacy":
 			_ = sendMessage(m.Chat.ID, "يحتفظ ViSora بسجل ترجماتك لتتمكن من الرجوع إليه. استخدم /clearhistory لحذفه. يمكنك إيقاف الحفظ من الإعدادات قريباً.", nil)
 			return
