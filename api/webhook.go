@@ -2,6 +2,7 @@ package handler
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -16,6 +17,10 @@ import (
 
 func Handler(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
+		if r.URL.Path == "/api/setup-webhook" {
+			handleWebhookSetup(w, r)
+			return
+		}
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ViSora webhook OK"))
 		return
@@ -424,4 +429,56 @@ func truncateRunes(s string, n int) string {
 		return s
 	}
 	return string(r[:n]) + "…"
+}
+
+
+// handleWebhookSetup is a temporary, one-time bootstrap endpoint. It is protected
+// by a high-entropy environment secret and a Redis one-time-use marker.
+func handleWebhookSetup(w http.ResponseWriter, r *http.Request) {
+	expected := os.Getenv("WEBHOOK_SETUP_KEY")
+	provided := r.URL.Query().Get("key")
+	if expected == "" || subtle.ConstantTimeCompare([]byte(expected), []byte(provided)) != 1 {
+		http.NotFound(w, r)
+		return
+	}
+	store := NewRedisStore()
+	if !store.Ready() {
+		http.Error(w, "storage unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	var used bool
+	found, err := store.Get("visora:v1:setup:webhook:used", &used)
+	if err != nil {
+		http.Error(w, "storage unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	if found && used {
+		http.Error(w, "setup already completed", http.StatusGone)
+		return
+	}
+	webhookURL := os.Getenv("WEBHOOK_URL")
+	if !strings.HasPrefix(webhookURL, "https://") {
+		http.Error(w, "webhook URL is not configured", http.StatusInternalServerError)
+		return
+	}
+	payload := map[string]any{
+		"url": webhookURL,
+		"allowed_updates": []string{"message", "callback_query"},
+	}
+	if secret := os.Getenv("TELEGRAM_WEBHOOK_SECRET"); secret != "" {
+		payload["secret_token"] = secret
+	}
+	if err := callTelegram("setWebhook", payload, nil); err != nil {
+		log.Printf("setWebhook failed: %v", err)
+		http.Error(w, "Telegram webhook registration failed", http.StatusBadGateway)
+		return
+	}
+	if err := store.Set("visora:v1:setup:webhook:used", true); err != nil {
+		log.Printf("webhook setup marker failed: %v", err)
+		http.Error(w, "webhook registered but setup marker failed", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(`{"ok":true,"message":"Telegram webhook registered"}`))
 }
