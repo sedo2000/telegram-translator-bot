@@ -11,5 +11,11 @@
       "src": "/(.*)",
       "dest": "api/webhook.go"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron",
+      "schedule": "* * * * *"
+    }
   ]
 }
