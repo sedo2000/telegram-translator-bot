@@ -3,6 +3,7 @@ package handler
 type Update struct {
 	UpdateID int `json:"update_id"`
 	Message *Message `json:"message"`
+	ChannelPost *Message `json:"channel_post"`
 	CallbackQuery *CallbackQuery `json:"callback_query"`
 }
 type TelegramUser struct {
@@ -67,6 +68,9 @@ type UserProfile struct {
 	SaveHistory bool `json:"save_history"`
 	ActiveConversation string `json:"active_conversation,omitempty"`
 	Channels []string `json:"channels,omitempty"`
+	PendingAction string `json:"pending_action,omitempty"`
+	DraftChannel string `json:"draft_channel,omitempty"`
+	DraftText string `json:"draft_text,omitempty"`
 	History []HistoryItem `json:"history,omitempty"`
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
