@@ -57,7 +57,7 @@ func handlePublishingCommand(store *RedisStore, p *UserProfile, chatID int64, co
 		if body=="" || !ownsChannel(p,channel) { _ = sendMessage(chatID,"اختر قناة مرتبطة بك من /channels واكتب نص المنشور بعد علامة |.",nil); return true }
 		if err:=publishText(channel,body); err!=nil { _ = sendMessage(chatID,"فشل النشر: "+html.EscapeString(err.Error()),nil) } else { _ = sendMessage(chatID,"تم نشر المنشور في القناة بنجاح ✅",nil) }; return true
 	case "/schedule":
-		parts:=strings.SplitN(args,"|",3); if len(parts)!=3 { _ = sendMessage(chatID,"الصيغة: <code>/schedule @channel | 2026-12-25 18:30 | نص المنشور</code>\nالتوقيت بتوقيت بغداد.",nil); return true }
+		parts:=strings.SplitN(args,"|",3); if len(parts)!=3 { _ = sendMessage(chatID,"الصيغة: <code>/schedule @channel | 2026-12-25 18:30 | نص المنشور</code>\nالتوقيت بتوقيت بغداد. على خطة Vercel Hobby يتم فحص الجدولة يومياً قرابة 03:00 فجراً بتوقيت بغداد؛ النشر بالدقيقة يتطلب خطة Vercel Pro.",nil); return true }
 		channel:=strings.TrimSpace(parts[0]); body:=strings.TrimSpace(parts[2])
 		if !ownsChannel(p,channel) || body=="" { _ = sendMessage(chatID,"القناة غير مرتبطة بك أو نص المنشور فارغ. راجع /channels.",nil); return true }
 		loc:=time.FixedZone("Asia/Baghdad",3*60*60)
