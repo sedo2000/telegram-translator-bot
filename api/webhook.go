@@ -18,6 +18,7 @@ import (
 func Handler(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		if r.URL.Path == "/api/cron" { handleCron(w, r); return }
+		if r.URL.Path == "/api/refresh-webhook" { handleWebhookRefresh(w, r); return }
 		if r.URL.Path == "/api/setup-webhook" {
 			handleWebhookSetup(w, r)
 			return
@@ -171,6 +172,7 @@ func handleCallback(cq *CallbackQuery) {
 		answerCallback(cq.ID, "التخزين غير متاح حالياً.")
 		return
 	}
+	if handlePublishingCallback(store,p,cq) || handlePublishingCancelCallback(store,p,cq) { return }
 	switch {
 	case cq.Data == "newchat":
 		createConversation(store, p, cq.Message.Chat.ID)
@@ -470,7 +472,7 @@ func handleWebhookSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	payload := map[string]any{
 		"url": webhookURL,
-		"allowed_updates": []string{"message", "callback_query"},
+		"allowed_updates": []string{"message", "callback_query", "channel_post"},
 	}
 	if secret := os.Getenv("TELEGRAM_WEBHOOK_SECRET"); secret != "" {
 		payload["secret_token"] = secret
@@ -488,4 +490,15 @@ func handleWebhookSetup(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(`{"ok":true,"message":"Telegram webhook registered"}`))
+}
+
+func handleWebhookRefresh(w http.ResponseWriter,r *http.Request) {
+ expected:=os.Getenv("WEBHOOK_SETUP_KEY")
+ if expected=="" || subtle.ConstantTimeCompare([]byte(expected),[]byte(r.URL.Query().Get("key")))!=1 { http.NotFound(w,r); return }
+ webhookURL:=os.Getenv("WEBHOOK_URL")
+ if !strings.HasPrefix(webhookURL,"https://") { http.Error(w,"webhook URL missing",http.StatusInternalServerError); return }
+ payload:=map[string]any{"url":webhookURL,"allowed_updates":[]string{"message","callback_query","channel_post"}}
+ if secret:=os.Getenv("TELEGRAM_WEBHOOK_SECRET");secret!="" { payload["secret_token"]=secret }
+ if err:=callTelegram("setWebhook",payload,nil);err!=nil { http.Error(w,"webhook refresh failed",http.StatusBadGateway);return }
+ w.Header().Set("Content-Type","application/json");_,_=w.Write([]byte(`{"ok":true,"message":"Webhook updated for channel posts"}`))
 }
