@@ -2426,8 +2426,10 @@ func buildReport(results []PublishResult) string {
 
 
 // ===================================================
-// Bot refresh: re-register Telegram webhook and optionally
-// trigger a Vercel rd() [][]map[string]interface{} {
+// Menus
+// ===================================================
+
+func backKeyboard() [][]map[string]interface{} {
 	return [][]map[string]interface{}{{btn("🔙 رجوع", "menu", "primary")}}
 }
 
