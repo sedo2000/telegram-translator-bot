@@ -17,6 +17,7 @@ import (
 
 func Handler(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
+		if r.URL.Path == "/api/cron" { handleCron(w, r); return }
 		if r.URL.Path == "/api/setup-webhook" {
 			handleWebhookSetup(w, r)
 			return
@@ -110,6 +111,10 @@ func handleMessage(m *Message) {
 				_ = sendMessage(m.Chat.ID, "تم حذف سجل الترجمات.", nil)
 			}
 			return
+		case "/addchannel", "/channels", "/removechannel", "/publish", "/schedule", "/pendingposts", "/cancelpost":
+			args := ""
+			if len(parts) > 1 { args = strings.TrimSpace(strings.TrimPrefix(text, parts[0])) }
+			if handlePublishingCommand(store, profile, m.Chat.ID, command, args) { return }
 		case "/privacy":
 			_ = sendMessage(m.Chat.ID, "يحتفظ ViSora بسجل ترجماتك لتتمكن من الرجوع إليه. استخدم /clearhistory لحذفه. يمكنك إيقاف الحفظ من الإعدادات قريباً.", nil)
 			return
@@ -147,10 +152,10 @@ func handleMessage(m *Message) {
 
 func showMainMenu(chatID int64) {
 	kb := &InlineKeyboardMarkup{InlineKeyboard: [][]InlineButton{
-		{{Text: "💬 محادثة فورية", CallbackData: "newchat"}, {Text: "🌐 ترجمة نص", CallbackData: "translate_help"}},
-		{{Text: "🌍 لغة الترجمة", CallbackData: "language"}, {Text: "📝 سجل الترجمات", CallbackData: "history"}},
-		{{Text: "🧠 مساعد الكتابة", CallbackData: "writing_soon"}, {Text: "🏢 مساحة الأعمال", CallbackData: "business_soon"}},
-		{{Text: "⚙️ الإعدادات", CallbackData: "settings"}},
+		{{Text: "💬 محادثة فورية", CallbackData: "newchat", Style: "primary"}, {Text: "🌐 ترجمة نص", CallbackData: "translate_help", Style: "success"}},
+		{{Text: "🌍 لغة الترجمة", CallbackData: "language", Style: "primary"}, {Text: "📝 سجل الترجمات", CallbackData: "history", Style: "success"}},
+		{{Text: "📣 النشر التلقائي", CallbackData: "publish_help", Style: "success"}},
+		{{Text: "⚙️ الإعدادات", CallbackData: "settings", Style: "primary"}},
 	}}
 	_ = sendMessage(chatID, "<b>مرحباً بك في ViSora AI 🌍</b>\n\nتواصل مع العالم دون حواجز لغوية.\n\nأرسل أي نص لترجمته تلقائياً، أو أنشئ محادثة مع شخص يتحدث لغة أخرى.\n\nالأوامر: /newchat — /lang — /history", kb)
 }
@@ -183,6 +188,8 @@ func handleCallback(cq *CallbackQuery) {
 		_ = store.SaveProfile(p)
 		answerCallback(cq.ID, "تم حفظ اللغة: "+languageName(lang))
 		_ = sendMessage(cq.Message.Chat.ID, "لغة الترجمة المستهدفة الآن: <b>"+html.EscapeString(languageName(lang))+"</b>", nil)
+	case cq.Data == "publish_help":
+		_ = sendMessage(cq.Message.Chat.ID, "<b>📣 النشر التلقائي</b>\n\n1) أضف قناتك: <code>/addchannel @channel</code>\n2) اعرض القنوات: /channels\n3) انشر فوراً: <code>/publish @channel | نص المنشور</code>\n4) جدولة: <code>/schedule @channel | 2026-12-25 18:30 | نص المنشور</code>\n5) مراجعة المجدول: /pendingposts\n6) إلغاء: /cancelpost ID\n\nالتوقيت بتوقيت بغداد. يجب أن يكون البوت مشرفاً مع صلاحية النشر.", nil)
 	case cq.Data == "history":
 		showHistory(cq.Message.Chat.ID, p)
 	case cq.Data == "settings":
@@ -196,12 +203,12 @@ func handleCallback(cq *CallbackQuery) {
 
 func showLanguageMenu(chatID int64) {
 	langs := [][]InlineButton{
-		{{Text: "🇸🇦 العربية", CallbackData: "lang:ar"}, {Text: "🇬🇧 English", CallbackData: "lang:en"}},
-		{{Text: "🇹🇷 Türkçe", CallbackData: "lang:tr"}, {Text: "🇫🇷 Français", CallbackData: "lang:fr"}},
-		{{Text: "🇩🇪 Deutsch", CallbackData: "lang:de"}, {Text: "🇪🇸 Español", CallbackData: "lang:es"}},
-		{{Text: "🇷🇺 Русский", CallbackData: "lang:ru"}, {Text: "🇨🇳 中文", CallbackData: "lang:zh-CN"}},
-		{{Text: "🇯🇵 日本語", CallbackData: "lang:ja"}, {Text: "🇰🇷 한국어", CallbackData: "lang:ko"}},
-		{{Text: "🇮🇳 हिन्दी", CallbackData: "lang:hi"}, {Text: "🇮🇷 فارسی", CallbackData: "lang:fa"}},
+		{{Text: "🇸🇦 العربية", CallbackData: "lang:ar", Style: "success"}, {Text: "🇬🇧 English", CallbackData: "lang:en", Style: "primary"}},
+		{{Text: "🇹🇷 Türkçe", CallbackData: "lang:tr", Style: "success"}, {Text: "🇫🇷 Français", CallbackData: "lang:fr", Style: "primary"}},
+		{{Text: "🇩🇪 Deutsch", CallbackData: "lang:de", Style: "success"}, {Text: "🇪🇸 Español", CallbackData: "lang:es", Style: "primary"}},
+		{{Text: "🇷🇺 Русский", CallbackData: "lang:ru", Style: "success"}, {Text: "🇨🇳 中文", CallbackData: "lang:zh-CN", Style: "primary"}},
+		{{Text: "🇯🇵 日本語", CallbackData: "lang:ja", Style: "success"}, {Text: "🇰🇷 한국어", CallbackData: "lang:ko", Style: "primary"}},
+		{{Text: "🇮🇳 हिन्दी", CallbackData: "lang:hi", Style: "success"}, {Text: "🇮🇷 فارسی", CallbackData: "lang:fa", Style: "primary"}},
 	}
 	_ = sendMessage(chatID, "اختر اللغة التي تريد استلام الترجمات بها:", &InlineKeyboardMarkup{InlineKeyboard: langs})
 }
