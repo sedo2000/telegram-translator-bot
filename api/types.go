@@ -10,6 +10,7 @@ type TelegramUser struct {
 	IsBot bool `json:"is_bot"`
 	FirstName string `json:"first_name"`
 	Username string `json:"username"`
+	Title string `json:"title"`
 }
 type Chat struct {
 	ID int64 `json:"id"`
@@ -50,6 +51,7 @@ type InlineButton struct {
 	Text string `json:"text"`
 	CallbackData string `json:"callback_data,omitempty"`
 	URL string `json:"url,omitempty"`
+	Style string `json:"style,omitempty"`
 }
 type InlineKeyboardMarkup struct {
 	InlineKeyboard [][]InlineButton `json:"inline_keyboard"`
@@ -62,6 +64,7 @@ type UserProfile struct {
 	TranslationStyle string `json:"translation_style"`
 	SaveHistory bool `json:"save_history"`
 	ActiveConversation string `json:"active_conversation,omitempty"`
+	Channels []string `json:"channels,omitempty"`
 	History []HistoryItem `json:"history,omitempty"`
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
