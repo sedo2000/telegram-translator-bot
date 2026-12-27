@@ -3,6 +3,8 @@ package handler
 type Update struct {
 	UpdateID int `json:"update_id"`
 	Message *Message `json:"message"`
+	ChannelPost *Message `json:"channel_post"`
+	EditedChannelPost *Message `json:"edited_channel_post"`
 	CallbackQuery *CallbackQuery `json:"callback_query"`
 }
 type TelegramUser struct {
@@ -49,6 +51,7 @@ type CallbackQuery struct {
 type InlineButton struct {
 	Text string `json:"text"`
 	CallbackData string `json:"callback_data,omitempty"`
+	Style string `json:"style,omitempty"`
 	URL string `json:"url,omitempty"`
 }
 type InlineKeyboardMarkup struct {
