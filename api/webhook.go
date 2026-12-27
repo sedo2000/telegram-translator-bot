@@ -207,9 +207,14 @@ func showLanguageMenu(chatID int64) {
 		{{Text: "🇸🇦 العربية", CallbackData: "lang:ar"}, {Text: "🇬🇧 English", CallbackData: "lang:en"}},
 		{{Text: "🇹🇷 Türkçe", CallbackData: "lang:tr"}, {Text: "🇫🇷 Français", CallbackData: "lang:fr"}},
 		{{Text: "🇩🇪 Deutsch", CallbackData: "lang:de"}, {Text: "🇪🇸 Español", CallbackData: "lang:es"}},
+		{{Text: "🇮🇹 Italiano", CallbackData: "lang:it"}, {Text: "🇵🇹 Português", CallbackData: "lang:pt"}},
 		{{Text: "🇷🇺 Русский", CallbackData: "lang:ru"}, {Text: "🇨🇳 中文", CallbackData: "lang:zh-CN"}},
 		{{Text: "🇯🇵 日本語", CallbackData: "lang:ja"}, {Text: "🇰🇷 한국어", CallbackData: "lang:ko"}},
 		{{Text: "🇮🇳 हिन्दी", CallbackData: "lang:hi"}, {Text: "🇮🇷 فارسی", CallbackData: "lang:fa"}},
+		{{Text: "🇵🇰 اردو", CallbackData: "lang:ur"}, {Text: "🇮🇩 Indonesia", CallbackData: "lang:id"}},
+		{{Text: "🇹🇭 ไทย", CallbackData: "lang:th"}, {Text: "🇻🇳 Tiếng Việt", CallbackData: "lang:vi"}},
+		{{Text: "🇳🇱 Nederlands", CallbackData: "lang:nl"}, {Text: "🇵🇱 Polski", CallbackData: "lang:pl"}},
+		{{Text: "🇺🇦 Українська", CallbackData: "lang:uk"}},
 	}
 	_ = sendMessage(chatID, "اختر اللغة التي تريد استلام الترجمات بها:", &InlineKeyboardMarkup{InlineKeyboard: langs})
 }
