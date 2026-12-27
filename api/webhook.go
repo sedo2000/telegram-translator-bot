@@ -471,7 +471,7 @@ func handleWebhookSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	payload := map[string]any{
 		"url": webhookURL,
-		"allowed_updates": []string{"message", "callback_query"},
+		"allowed_updates": []string{"message", "callback_query", "channel_post", "edited_channel_post"},
 	}
 	if secret := os.Getenv("TELEGRAM_WEBHOOK_SECRET"); secret != "" {
 		payload["secret_token"] = secret
