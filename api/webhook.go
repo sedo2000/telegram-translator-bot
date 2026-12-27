@@ -17,7 +17,7 @@ import (
 
 func Handler(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
-		if r.URL.Path == "/api/setup-webhook" {
+		if r.URL.Path == "/api/cron" { handleCron(w,r); return }; if r.URL.Path == "/api/setup-webhook" {
 			handleWebhookSetup(w, r)
 			return
 		}
@@ -76,6 +76,8 @@ func handleMessage(m *Message) {
 	}
 	text := strings.TrimSpace(m.Text)
 	if strings.HasPrefix(text, "/") {
+		defer func(){ _ = deleteMessage(m.Chat.ID,m.MessageID) }()
+		if handleAutoPublish(m,store,text) { return }
 		parts := strings.Fields(text)
 		command := strings.ToLower(strings.SplitN(parts[0], "@", 2)[0])
 		switch command {
@@ -153,10 +155,11 @@ func handleMessage(m *Message) {
 
 func showMainMenu(chatID int64) {
 	kb := &InlineKeyboardMarkup{InlineKeyboard: [][]InlineButton{
-		{{Text: "💬 محادثة فورية", CallbackData: "newchat"}, {Text: "🌐 ترجمة نص", CallbackData: "translate_help"}},
-		{{Text: "🌍 لغة الترجمة", CallbackData: "language"}, {Text: "📝 سجل الترجمات", CallbackData: "history"}},
-		{{Text: "🧠 مساعد الكتابة", CallbackData: "writing_soon"}, {Text: "🏢 مساحة الأعمال", CallbackData: "business_soon"}},
-		{{Text: "⚙️ الإعدادات", CallbackData: "settings"}},
+		{{Text: "💬 محادثة فورية", CallbackData: "newchat", Style:"primary"}, {Text: "🌐 ترجمة نص", CallbackData: "translate_help", Style:"primary"}},
+		{{Text: "🌍 لغة الترجمة", CallbackData: "language", Style:"primary"}, {Text: "📝 سجل الترجمات", CallbackData: "history", Style:"primary"}},
+		{{Text: "📣 النشر التلقائي", CallbackData: "publish_menu", Style:"success"}},
+		{{Text: "🧠 مساعد الكتابة", CallbackData: "writing_soon", Style:"primary"}, {Text: "🏢 مساحة الأعمال", CallbackData: "business_soon", Style:"primary"}},
+		{{Text: "⚙️ الإعدادات", CallbackData: "settings", Style:"primary"}},
 	}}
 	_ = sendMessage(chatID, "<b>مرحباً بك في ViSora AI 🌍</b>\n\nتواصل مع العالم دون حواجز لغوية.\n\nأرسل أي نص لترجمته تلقائياً، أو أنشئ محادثة مع شخص يتحدث لغة أخرى.\n\nالأوامر: /newchat — /lang — /history", kb)
 }
@@ -175,6 +178,9 @@ func handleCallback(cq *CallbackQuery) {
 	switch {
 	case strings.HasPrefix(cq.Data, "ct:"):
 		handleChannelTranslation(cq, store, p)
+	case cq.Message.Chat.Type == "private":
+		_ = deleteMessage(cq.Message.Chat.ID,cq.Message.MessageID)
+		handlePrivateMenu(cq,store,p)
 	case cq.Data == "newchat":
 		createConversation(store, p, cq.Message.Chat.ID)
 	case cq.Data == "translate_help":
@@ -202,9 +208,29 @@ func handleCallback(cq *CallbackQuery) {
 	}
 }
 
+func handlePrivateMenu(cq *CallbackQuery,store *RedisStore,p *UserProfile){
+ id:=cq.Message.Chat.ID
+ switch {
+ case cq.Data=="back:main": showMainMenu(id)
+ case cq.Data=="publish_menu": publishMenu(id)
+ case cq.Data=="pub:add": publishHelp(id,"add")
+ case cq.Data=="pub:now": publishHelp(id,"now")
+ case cq.Data=="pub:schedule": publishHelp(id,"schedule")
+ case cq.Data=="pub:list": showUserChannels(id,store,cq.From.ID)
+ case cq.Data=="pub:pending": showPending(id,store,cq.From.ID)
+ case cq.Data=="language": showLanguageMenu(id)
+ case strings.HasPrefix(cq.Data,"lang:"): lang:=strings.TrimPrefix(cq.Data,"lang:");if !isSupportedLanguage(lang){answerCallback(cq.ID,"لغة غير مدعومة.");return};p.TargetLanguage=lang;_=store.SaveProfile(p);answerCallback(cq.ID,"تم حفظ اللغة");_=sendMessage(id,"لغة الترجمة: <b>"+html.EscapeString(languageName(lang))+"</b>",autoBack())
+ case cq.Data=="history": showHistory(id,p)
+ case cq.Data=="settings": _=sendMessage(id,"<b>إعدادات ViSora</b>\nلغة الترجمة: "+html.EscapeString(languageName(p.TargetLanguage)),autoBack())
+ case cq.Data=="translate_help": _=sendMessage(id,"أرسل النص الذي تريد ترجمته.",autoBack())
+ case cq.Data=="newchat": createConversation(store,p,id)
+ default: answerCallback(cq.ID,"هذا الخيار غير متاح.")
+ }
+}
+
 func showLanguageMenu(chatID int64) {
 	langs := [][]InlineButton{
-		{{Text: "🇸🇦 العربية", CallbackData: "lang:ar"}, {Text: "🇬🇧 English", CallbackData: "lang:en"}},
+		{{Text: "🇸🇦 العربية", Style:"primary", CallbackData: "lang:ar"}, {Text: "🇬🇧 English", CallbackData: "lang:en"}},
 		{{Text: "🇹🇷 Türkçe", CallbackData: "lang:tr"}, {Text: "🇫🇷 Français", CallbackData: "lang:fr"}},
 		{{Text: "🇩🇪 Deutsch", CallbackData: "lang:de"}, {Text: "🇪🇸 Español", CallbackData: "lang:es"}},
 		{{Text: "🇮🇹 Italiano", CallbackData: "lang:it"}, {Text: "🇵🇹 Português", CallbackData: "lang:pt"}},
@@ -215,6 +241,7 @@ func showLanguageMenu(chatID int64) {
 		{{Text: "🇹🇭 ไทย", CallbackData: "lang:th"}, {Text: "🇻🇳 Tiếng Việt", CallbackData: "lang:vi"}},
 		{{Text: "🇳🇱 Nederlands", CallbackData: "lang:nl"}, {Text: "🇵🇱 Polski", CallbackData: "lang:pl"}},
 		{{Text: "🇺🇦 Українська", CallbackData: "lang:uk"}},
+		{{Text:"↩️ رجوع",CallbackData:"back:main",Style:"danger"}},
 	}
 	_ = sendMessage(chatID, "اختر اللغة التي تريد استلام الترجمات بها:", &InlineKeyboardMarkup{InlineKeyboard: langs})
 }
@@ -447,6 +474,8 @@ func truncateRunes(s string, n int) string {
 
 // handleWebhookSetup is a temporary, one-time bootstrap endpoint. It is protected
 // by a high-entropy environment secret and a Redis one-time-use marker.
+func handleCron(w http.ResponseWriter,r *http.Request){secret:=os.Getenv("CRON_SECRET");if secret==""||subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")),[]byte("Bearer "+secret))!=1{http.Error(w,"unauthorized",401);return};if e:=processScheduledPosts();e!=nil{log.Printf("cron: %v",e);http.Error(w,"cron failed",500);return};_,_=w.Write([]byte("scheduled posts checked"))}
+
 func handleWebhookSetup(w http.ResponseWriter, r *http.Request) {
 	expected := os.Getenv("WEBHOOK_SETUP_KEY")
 	provided := r.URL.Query().Get("key")
