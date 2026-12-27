@@ -55,6 +55,12 @@ func processUpdate(u Update) {
 	if u.Message != nil {
 		handleMessage(u.Message)
 	}
+	if u.ChannelPost != nil {
+		handleChannelPost(u.ChannelPost)
+	}
+	if u.EditedChannelPost != nil {
+		handleChannelPost(u.EditedChannelPost)
+	}
 }
 
 func handleMessage(m *Message) {
@@ -167,6 +173,8 @@ func handleCallback(cq *CallbackQuery) {
 		return
 	}
 	switch {
+	case strings.HasPrefix(cq.Data, "ct:"):
+		handleChannelTranslation(cq, store, p)
 	case cq.Data == "newchat":
 		createConversation(store, p, cq.Message.Chat.ID)
 	case cq.Data == "translate_help":
