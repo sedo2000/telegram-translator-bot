@@ -209,6 +209,7 @@ func handleCallback(cq *CallbackQuery) {
 }
 
 func handlePrivateMenu(cq *CallbackQuery,store *RedisStore,p *UserProfile){
+ answerCallback(cq.ID,"")
  id:=cq.Message.Chat.ID
  switch {
  case cq.Data=="back:main": showMainMenu(id)
@@ -230,17 +231,17 @@ func handlePrivateMenu(cq *CallbackQuery,store *RedisStore,p *UserProfile){
 
 func showLanguageMenu(chatID int64) {
 	langs := [][]InlineButton{
-		{{Text: "🇸🇦 العربية", Style:"primary", CallbackData: "lang:ar"}, {Text: "🇬🇧 English", CallbackData: "lang:en"}},
-		{{Text: "🇹🇷 Türkçe", CallbackData: "lang:tr"}, {Text: "🇫🇷 Français", CallbackData: "lang:fr"}},
-		{{Text: "🇩🇪 Deutsch", CallbackData: "lang:de"}, {Text: "🇪🇸 Español", CallbackData: "lang:es"}},
-		{{Text: "🇮🇹 Italiano", CallbackData: "lang:it"}, {Text: "🇵🇹 Português", CallbackData: "lang:pt"}},
-		{{Text: "🇷🇺 Русский", CallbackData: "lang:ru"}, {Text: "🇨🇳 中文", CallbackData: "lang:zh-CN"}},
-		{{Text: "🇯🇵 日本語", CallbackData: "lang:ja"}, {Text: "🇰🇷 한국어", CallbackData: "lang:ko"}},
-		{{Text: "🇮🇳 हिन्दी", CallbackData: "lang:hi"}, {Text: "🇮🇷 فارسی", CallbackData: "lang:fa"}},
-		{{Text: "🇵🇰 اردو", CallbackData: "lang:ur"}, {Text: "🇮🇩 Indonesia", CallbackData: "lang:id"}},
-		{{Text: "🇹🇭 ไทย", CallbackData: "lang:th"}, {Text: "🇻🇳 Tiếng Việt", CallbackData: "lang:vi"}},
-		{{Text: "🇳🇱 Nederlands", CallbackData: "lang:nl"}, {Text: "🇵🇱 Polski", CallbackData: "lang:pl"}},
-		{{Text: "🇺🇦 Українська", CallbackData: "lang:uk"}},
+		{{Text: "🇸🇦 العربية", Style:"primary", CallbackData: "lang:ar"}, {Text: "🇬🇧 English", CallbackData: "lang:en", Style:"primary"}},
+		{{Text: "🇹🇷 Türkçe", CallbackData: "lang:tr", Style:"primary"}, {Text: "🇫🇷 Français", CallbackData: "lang:fr", Style:"primary"}},
+		{{Text: "🇩🇪 Deutsch", CallbackData: "lang:de", Style:"primary"}, {Text: "🇪🇸 Español", CallbackData: "lang:es", Style:"primary"}},
+		{{Text: "🇮🇹 Italiano", CallbackData: "lang:it", Style:"primary"}, {Text: "🇵🇹 Português", CallbackData: "lang:pt", Style:"primary"}},
+		{{Text: "🇷🇺 Русский", CallbackData: "lang:ru", Style:"primary"}, {Text: "🇨🇳 中文", CallbackData: "lang:zh-CN", Style:"primary"}},
+		{{Text: "🇯🇵 日本語", CallbackData: "lang:ja", Style:"primary"}, {Text: "🇰🇷 한국어", CallbackData: "lang:ko", Style:"primary"}},
+		{{Text: "🇮🇳 हिन्दी", CallbackData: "lang:hi", Style:"primary"}, {Text: "🇮🇷 فارسی", CallbackData: "lang:fa", Style:"primary"}},
+		{{Text: "🇵🇰 اردو", CallbackData: "lang:ur", Style:"primary"}, {Text: "🇮🇩 Indonesia", CallbackData: "lang:id", Style:"primary"}},
+		{{Text: "🇹🇭 ไทย", CallbackData: "lang:th", Style:"primary"}, {Text: "🇻🇳 Tiếng Việt", CallbackData: "lang:vi", Style:"primary"}},
+		{{Text: "🇳🇱 Nederlands", CallbackData: "lang:nl", Style:"primary"}, {Text: "🇵🇱 Polski", CallbackData: "lang:pl", Style:"primary"}},
+		{{Text: "🇺🇦 Українська", CallbackData: "lang:uk", Style:"primary"}},
 		{{Text:"↩️ رجوع",CallbackData:"back:main",Style:"danger"}},
 	}
 	_ = sendMessage(chatID, "اختر اللغة التي تريد استلام الترجمات بها:", &InlineKeyboardMarkup{InlineKeyboard: langs})
@@ -299,7 +300,7 @@ func showHistory(chatID int64, p *UserProfile) {
 		h := p.History[i]
 		fmt.Fprintf(&b, "<b>%s ← %s</b>\n%s\n%s\n\n", html.EscapeString(languageName(h.TargetLang)), html.EscapeString(languageName(h.SourceLang)), html.EscapeString(truncateRunes(h.Original, 140)), html.EscapeString(truncateRunes(h.Translated, 180)))
 	}
-	_ = sendMessage(chatID, b.String(), nil)
+	_ = sendMessage(chatID, b.String(), autoBack())
 }
 
 func createConversation(store *RedisStore, p *UserProfile, chatID int64) {
