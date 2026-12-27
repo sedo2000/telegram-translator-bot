@@ -28,6 +28,7 @@ func sendMessage(chatID int64,text string,keyboard *InlineKeyboardMarkup)error{
 	if keyboard!=nil{payload["reply_markup"]=keyboard};return callTelegram("sendMessage",payload,nil)
 }
 func answerCallback(id,text string){_=callTelegram("answerCallbackQuery",map[string]any{"callback_query_id":id,"text":strings.TrimSpace(text),"show_alert":false},nil)}
+func deleteMessage(chatID int64,messageID int)error{return callTelegram("deleteMessage",map[string]any{"chat_id":chatID,"message_id":messageID},nil)}
 
 func editMessageReplyMarkup(chatID int64, messageID int, keyboard *InlineKeyboardMarkup) error {
 	return callTelegram("editMessageReplyMarkup", map[string]any{"chat_id": chatID, "message_id": messageID, "reply_markup": keyboard}, nil)
