@@ -1,15 +1,6 @@
 {
   "version": 2,
-  "builds": [
-    {
-      "src": "api/webhook.go",
-      "use": "@vercel/go"
-    }
-  ],
-  "routes": [
-    {
-      "src": "/(.*)",
-      "dest": "api/webhook.go"
-    }
-  ]
+  "builds": [{"src": "api/webhook.go", "use": "@vercel/go"}],
+  "routes": [{"src": "/(.*)", "dest": "api/webhook.go"}],
+  "crons": [{"path": "/api/cron", "schedule": "* * * * *"}]
 }
